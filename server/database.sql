@@ -140,6 +140,56 @@ CREATE TABLE IF NOT EXISTS urgent_replies (
   FOREIGN KEY (pharmacy_id) REFERENCES pharmacies(id) ON DELETE CASCADE
 );
 
+-- Delivery settings of each pharmacy
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pharmacies' AND COLUMN_NAME = 'offers_delivery');
+SET @q := IF(@c = 0, 'ALTER TABLE pharmacies ADD COLUMN offers_delivery TINYINT(1) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE s FROM @q; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pharmacies' AND COLUMN_NAME = 'delivery_fee');
+SET @q := IF(@c = 0, 'ALTER TABLE pharmacies ADD COLUMN delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE s FROM @q; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- Delivery orders and the timeline that tracks each one
+CREATE TABLE IF NOT EXISTS orders (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  pharmacy_id INT NOT NULL,
+  medicine_id INT NOT NULL,
+  stock_id INT NULL,
+  quantity INT NOT NULL,
+  unit_price DECIMAL(10,2) NOT NULL,
+  delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+  delivery_address VARCHAR(255) NOT NULL,
+  contact_phone VARCHAR(25) NOT NULL,
+  note VARCHAR(200) NULL,
+  status ENUM('placed','confirmed','out_for_delivery','delivered','cancelled') NOT NULL DEFAULT 'placed',
+  cancelled_by ENUM('customer','pharmacy','system') NULL,
+  cancel_reason VARCHAR(150) NULL,
+  accept_by DATETIME NOT NULL,
+  eta_at DATETIME NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_ord_user (user_id, status),
+  INDEX idx_ord_pharmacy (pharmacy_id, status),
+  INDEX idx_ord_accept (status, accept_by),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (pharmacy_id) REFERENCES pharmacies(id) ON DELETE CASCADE,
+  FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE,
+  FOREIGN KEY (stock_id) REFERENCES stock(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS order_events (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  status ENUM('placed','confirmed','out_for_delivery','delivered','cancelled') NOT NULL,
+  note VARCHAR(150) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_ev_order (order_id),
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+);
+
 -- A few common medicines so the suggestions list is not empty (sample data)
 INSERT IGNORE INTO medicines (name, generic_name, form, strength) VALUES
   ('Panadol',   'Paracetamol',                 'Tablet',  '500 mg'),

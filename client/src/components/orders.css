@@ -1,0 +1,48 @@
+/* Delivery orders: tracker, cards and forms */
+.ord-card { background: #fff; border: 1px solid #d5dde8; border-left: 4px solid #1d4ed8; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; color: #0b2a55; }
+.ord-card.done { border-left-color: #16a34a; }
+.ord-card.bad { border-left-color: #94a3b8; }
+.ord-head { display: flex; gap: 12px; justify-content: space-between; flex-wrap: wrap; align-items: flex-start; }
+.ord-head h2 { margin: 0; font-size: 19px; }
+.ord-head h2 span, .ord-head h2 em { color: #475569; font-size: 14px; font-weight: 400; font-style: normal; }
+.ord-head p { margin: 4px 0 0; color: #475569; font-size: 14px; }
+.ord-body { display: flex; gap: 24px; flex-wrap: wrap; }
+.ord-body > div { flex: 1 1 260px; }
+.ord-msg { background: #e6efff; border-radius: 12px; padding: 12px 16px; font-size: 15px; line-height: 1.5; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.ord-msg.ok { background: #dcfce7; }
+.ord-msg.bad { background: #fee2e2; color: #7f1d1d; }
+.ord-lines { margin: 0; color: #475569; font-size: 14px; line-height: 1.6; }
+.ord-lines b { color: #0b2a55; }
+.ord-hist summary { cursor: pointer; font-weight: 600; font-size: 14px; color: #1d4ed8; padding: 6px 0; }
+.ord-hist summary:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 2px; border-radius: 6px; }
+
+/* Tracker */
+.trk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.trk li { position: relative; padding: 0 0 18px 34px; min-height: 26px; }
+.trk li:last-child { padding-bottom: 0; }
+.trk li::before { content: ""; position: absolute; left: 9px; top: 22px; bottom: 0; width: 2px; background: #cbd5e1; }
+.trk li:last-child::before { display: none; }
+.trk li.done::before { background: #16a34a; }
+.trk .dot { position: absolute; left: 0; top: 1px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #cbd5e1; background: #fff; box-sizing: border-box; }
+.trk li.done .dot { background: #16a34a; border-color: #16a34a; }
+.trk li.done .dot::after { content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.trk li.current .dot { background: #1d4ed8; border-color: #1d4ed8; box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.2); }
+.trk li.bad .dot { background: #b91c1c; border-color: #b91c1c; }
+.trk li.bad .dot::after { content: "×"; position: absolute; inset: 0; color: #fff; font: 700 14px/16px Inter, system-ui, sans-serif; text-align: center; }
+.trk b { display: block; font-size: 15px; }
+.trk li.todo b { color: #94a3b8; font-weight: 600; }
+.trk small { color: #475569; font-size: 13px; }
+
+/* Pharmacy list */
+.ord-rows { display: flex; flex-direction: column; margin-top: 12px; }
+.ord-row { display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; padding: 16px 0; border-top: 1px solid #e2e8f0; }
+.ord-row p { margin: 4px 0 0; color: #475569; font-size: 14px; }
+.ord-row b.big { font-size: 17px; color: #0b2a55; }
+.ord-act { display: flex; flex-direction: column; gap: 8px; min-width: 250px; align-items: flex-start; }
+.ord-act select { min-height: 44px; padding: 8px 12px; font: 400 15px Inter, system-ui, sans-serif; color: #0b2a55; background: #fff; border: 1px solid #94a3b8; border-radius: 10px; }
+.ord-act select:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 2px; border-color: #1d4ed8; }
+.ord-act label { font-size: 13px; font-weight: 600; display: flex; flex-direction: column; gap: 4px; }
+.ord-toggle { display: flex; gap: 10px; align-items: center; font-weight: 600; min-height: 44px; }
+.ord-toggle input { width: 22px; height: 22px; }
+.rsv-field textarea { min-height: 84px; padding: 10px 12px; font: 400 16px Inter, system-ui, sans-serif; color: #0b2a55; border: 1px solid #94a3b8; border-radius: 10px; resize: vertical; }
+.rsv-field textarea:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 2px; border-color: #1d4ed8; }

@@ -101,7 +101,7 @@ router.get("/medicine/:id", async (req, res) => {
     const [rows] = await db.query(
       `SELECT s.id AS stock_id, s.price, s.quantity, s.updated_at,
               p.id AS pharmacy_id, p.name AS pharmacy_name, p.address, p.city,
-              p.opening_time, p.closing_time, p.latitude, p.longitude, u.phone,
+              p.opening_time, p.closing_time, p.latitude, p.longitude, p.offers_delivery, p.delivery_fee, u.phone,
               ${dist || "NULL"} AS distance_km
          FROM stock s
          JOIN pharmacies p ON p.id = s.pharmacy_id
@@ -149,6 +149,8 @@ router.get("/medicine/:id", async (req, res) => {
         latitude: toNum(r.latitude, 6),
         longitude: toNum(r.longitude, 6),
         distance_km: toNum(r.distance_km, 2),
+        offers_delivery: Number(r.offers_delivery) === 1,
+        delivery_fee: Number(r.delivery_fee),
       })),
       alternatives,
     });

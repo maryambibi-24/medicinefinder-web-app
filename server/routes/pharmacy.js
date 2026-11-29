@@ -10,7 +10,7 @@ router.get("/me", auth(["pharmacy"]), async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT name, license_number, address, city, opening_time, closing_time, latitude, longitude,
-              is_verified, rejection_reason, reviewed_at, created_at
+              offers_delivery, delivery_fee, is_verified, rejection_reason, reviewed_at, created_at
          FROM pharmacies WHERE user_id = ?`,
       [req.user.id]
     );
@@ -22,6 +22,8 @@ router.get("/me", auth(["pharmacy"]), async (req, res) => {
       ...rest,
       latitude: toNum(rest.latitude, 6),
       longitude: toNum(rest.longitude, 6),
+      offers_delivery: Number(rest.offers_delivery) === 1,
+      delivery_fee: Number(rest.delivery_fee),
       status: STATUS[Number(is_verified)] || "pending",
     });
   } catch (err) {
@@ -41,6 +43,26 @@ router.put("/me/location", auth(["pharmacy"]), async (req, res) => {
     );
     if (!result.affectedRows) return res.status(404).json({ error: "Pharmacy not found" });
     res.json(pin);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Does this pharmacy deliver, and what does it charge? (a flat fee per order)
+router.put("/me/delivery", auth(["pharmacy"]), async (req, res) => {
+  const offers = req.body?.offersDelivery === true;
+  const fee = Number(req.body?.deliveryFee);
+  if (!Number.isFinite(fee) || fee < 0 || fee > 5000) {
+    return res.status(400).json({ error: "Delivery fee must be a number from 0 to 5000" });
+  }
+  try {
+    const [result] = await db.query(
+      "UPDATE pharmacies SET offers_delivery = ?, delivery_fee = ? WHERE user_id = ?",
+      [offers ? 1 : 0, Math.round(fee * 100) / 100, req.user.id]
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: "Pharmacy not found" });
+    res.json({ offers_delivery: offers, delivery_fee: Math.round(fee * 100) / 100 });
   } catch (err) {
     console.log(err);
     res.status(500).json({ error: "Server error" });

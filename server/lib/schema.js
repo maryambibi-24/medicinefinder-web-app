@@ -1,4 +1,4 @@
-// Creates the reservations and urgent-request tables when the server starts.
+// Creates the tables and columns for reservations, urgent requests and delivery orders when the server starts.
 // It skips any that already exist, so no manual SQL is needed.
 const db = require("../db");
 
@@ -54,12 +54,69 @@ const URGENT_REPLIES = `CREATE TABLE IF NOT EXISTS urgent_replies (
   FOREIGN KEY (pharmacy_id) REFERENCES pharmacies(id) ON DELETE CASCADE
 )`;
 
+const ORDERS = `CREATE TABLE IF NOT EXISTS orders (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  pharmacy_id INT NOT NULL,
+  medicine_id INT NOT NULL,
+  stock_id INT NULL,
+  quantity INT NOT NULL,
+  unit_price DECIMAL(10,2) NOT NULL,
+  delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+  delivery_address VARCHAR(255) NOT NULL,
+  contact_phone VARCHAR(25) NOT NULL,
+  note VARCHAR(200) NULL,
+  status ENUM('placed','confirmed','out_for_delivery','delivered','cancelled') NOT NULL DEFAULT 'placed',
+  cancelled_by ENUM('customer','pharmacy','system') NULL,
+  cancel_reason VARCHAR(150) NULL,
+  accept_by DATETIME NOT NULL,
+  eta_at DATETIME NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_ord_user (user_id, status),
+  INDEX idx_ord_pharmacy (pharmacy_id, status),
+  INDEX idx_ord_accept (status, accept_by),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (pharmacy_id) REFERENCES pharmacies(id) ON DELETE CASCADE,
+  FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE,
+  FOREIGN KEY (stock_id) REFERENCES stock(id) ON DELETE SET NULL
+)`;
+
+const ORDER_EVENTS = `CREATE TABLE IF NOT EXISTS order_events (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  status ENUM('placed','confirmed','out_for_delivery','delivered','cancelled') NOT NULL,
+  note VARCHAR(150) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_ev_order (order_id),
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+)`;
+
+// Delivery settings of each pharmacy: [column, definition]
+const PHARMACY_COLUMNS = [
+  ["offers_delivery", "TINYINT(1) NOT NULL DEFAULT 0"],
+  ["delivery_fee", "DECIMAL(10,2) NOT NULL DEFAULT 0"],
+];
+
 async function ensureSchema() {
-  // Order matters: urgent_replies points at urgent_requests
+  const [cols] = await db.query(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pharmacies'`
+  );
+  const have = cols.map((c) => c.COLUMN_NAME);
+  for (const [name, def] of PHARMACY_COLUMNS) {
+    if (!have.includes(name)) {
+      await db.query(`ALTER TABLE pharmacies ADD COLUMN ${name} ${def}`);
+      console.log(`Added pharmacies.${name}`);
+    }
+  }
+  // Order matters: a table must come after the tables it points at
   const tables = [
     ["reservations", RESERVATIONS],
     ["urgent_requests", URGENT_REQUESTS],
     ["urgent_replies", URGENT_REPLIES],
+    ["orders", ORDERS],
+    ["order_events", ORDER_EVENTS],
   ];
   for (const [name, sql] of tables) {
     try {

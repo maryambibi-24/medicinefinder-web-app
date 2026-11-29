@@ -4,6 +4,7 @@ import DashShell from "../components/DashShell";
 import MapView from "../components/MapView";
 import NearYou from "../components/NearYou";
 import ReserveForm from "../components/ReserveForm";
+import OrderForm from "../components/OrderForm";
 import useMyLocation from "../hooks/useMyLocation";
 import { directionsUrl, distanceLabel } from "../geo";
 import api from "../api";
@@ -31,6 +32,7 @@ export default function MedicineDetails() {
 
   const [cities, setCities] = useState([]);
   const [reserving, setReserving] = useState(null); // stock_id of the pharmacy whose reserve form is open
+  const [ordering, setOrdering] = useState(null);  // stock_id of the pharmacy whose order form is open
   const [refresh, setRefresh] = useState(0);        // bumped after a reservation to reload the numbers quietly
   const [res, setRes] = useState({ key: "", data: null, error: "" });
   const key = `${id}|${city}|${loc?.lat}|${loc?.lng}|${radius}|${sort}`;
@@ -187,10 +189,22 @@ export default function MedicineDetails() {
                     <span className={`dash-badge ${st.cls}`}>{st.label}</span>
                     {st.cls === "wait" && <small>Only {p.quantity} left</small>}
                     {p.quantity > 0 && reserving !== p.stock_id && (
-                      <button type="button" className="rsv-open" onClick={() => setReserving(p.stock_id)}>Reserve</button>
+                      <button type="button" className="rsv-open" onClick={() => { setOrdering(null); setReserving(p.stock_id); }}>Reserve</button>
                     )}
+                    {p.quantity > 0 && p.offers_delivery && ordering !== p.stock_id && (
+                      <button type="button" className="rsv-open" onClick={() => { setReserving(null); setOrdering(p.stock_id); }}>Order delivery</button>
+                    )}
+                    {p.offers_delivery && <small>Delivers · {p.delivery_fee > 0 ? money(p.delivery_fee) : "free"}</small>}
                   </div>
                 </article>
+                {ordering === p.stock_id && (
+                  <OrderForm
+                    p={p}
+                    medicineName={med.name}
+                    onClose={() => setOrdering(null)}
+                    onOrdered={() => setRefresh((n) => n + 1)}
+                  />
+                )}
                 {reserving === p.stock_id && (
                   <ReserveForm
                     p={p}

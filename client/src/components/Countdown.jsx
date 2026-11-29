@@ -14,7 +14,7 @@ export function clock(totalSeconds) {
 // Counts down to zero. secondsLeft is what the server said at loadedAt (a Date.now() value),
 // so the time comes from the server's clock and not from the customer's device.
 // It turns red in the last 5 minutes and calls onDone once at zero.
-export default function Countdown({ secondsLeft, loadedAt, onDone }) {
+export default function Countdown({ secondsLeft, loadedAt, onDone, doneText = "Time is up" }) {
   const end = loadedAt + secondsLeft * 1000;
   const [now, setNow] = useState(() => Date.now());
   const fired = useRef(false);
@@ -35,7 +35,7 @@ export default function Countdown({ secondsLeft, loadedAt, onDone }) {
 
   return (
     <span className={`rsv-clock${left <= 300 ? " low" : ""}`} role="timer">
-      {left === 0 ? "Time is up" : clock(left)}
+      {left === 0 ? doneText : clock(left)}
     </span>
   );
 }
