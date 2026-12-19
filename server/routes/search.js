@@ -3,6 +3,7 @@ const router = require("express").Router();
 const db = require("../db");
 const { auth } = require("../middleware/auth");
 const { readLocation, distanceSql, toNum } = require("../geo");
+const { split } = require("../lib/medicineInfo");
 
 router.use(auth(["user"]));
 
@@ -16,7 +17,14 @@ const SORTS = {
   recent: "MAX(s.updated_at) DESC, m.name ASC",
 };
 
-// Search medicines by brand or generic name.
+// Medicine information is stored per generic name. A medicine uses the information whose key appears in its generic name
+// (the longest key wins, so "amoxicillin + clavulanic acid" beats "amoxicillin").
+const HAS_KEY = "LOCATE(ms.generic_key, LOWER(m.generic_name)) > 0";
+const INFO_OF = (col) => `(SELECT mi.${col} FROM medicine_info mi
+   WHERE LOCATE(mi.generic_key, LOWER(m.generic_name)) > 0
+   ORDER BY CHAR_LENGTH(mi.generic_key) DESC LIMIT 1)`;
+
+// Search medicines by brand name, generic name, or symptom (for example "fever" or "heartburn").
 // Only pharmacies approved by the admin (is_verified = 1) are ever included.
 router.get("/", async (req, res) => {
   const q = text(req.query.q).slice(0, 100);
@@ -32,9 +40,17 @@ router.get("/", async (req, res) => {
 
   const where = ["p.is_verified = 1"];
   const params = [];
+  const selectParams = []; // values for the SELECT part come before the WHERE values
+  let matchedSql = "NULL";
   if (q) {
-    where.push("(m.name LIKE ? OR m.generic_name LIKE ?)");
-    params.push(likeOf(q), likeOf(q));
+    where.push(`(m.name LIKE ? OR m.generic_name LIKE ?
+      OR EXISTS (SELECT 1 FROM medicine_symptoms ms WHERE ${HAS_KEY} AND ms.symptom LIKE ?))`);
+    params.push(likeOf(q), likeOf(q), likeOf(q));
+    // The symptom that matched, so the page can say "Helps with: fever"
+    matchedSql = `(SELECT ms.symptom FROM medicine_symptoms ms
+                    WHERE ${HAS_KEY} AND ms.symptom LIKE ?
+                    ORDER BY CHAR_LENGTH(ms.symptom) LIMIT 1)`;
+    selectParams.push(likeOf(q));
   }
   if (city) { where.push("p.city = ?"); params.push(city); }
   if (inStock) where.push("s.quantity > 0");
@@ -48,7 +64,10 @@ router.get("/", async (req, res) => {
               COUNT(*) AS pharmacy_count,
               SUM(s.quantity > 0) AS in_stock_count,
               ${LOWEST} AS min_price,
-              MAX(s.updated_at) AS last_updated
+              MAX(s.updated_at) AS last_updated,
+              ${matchedSql} AS matched_symptom,
+              ${INFO_OF("uses")} AS uses,
+              ${INFO_OF("side_effects")} AS side_effects
          FROM medicines m
          JOIN stock s ON s.medicine_id = m.id
          JOIN pharmacies p ON p.id = s.pharmacy_id
@@ -56,15 +75,36 @@ router.get("/", async (req, res) => {
         GROUP BY m.id
         ORDER BY ${order}
         LIMIT 50`,
-      params
+      [...selectParams, ...params]
     );
     res.json(rows.map((r) => ({
       ...r,
+      side_effects: split(r.side_effects).slice(0, 3), // a short preview; the full list is on the medicine page
       pharmacy_count: Number(r.pharmacy_count),
       in_stock_count: Number(r.in_stock_count || 0),
       min_price: r.min_price === null ? null : Number(r.min_price),
       nearest_km: toNum(r.nearest_km, 2),
     })));
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Common symptoms to show as quick buttons. Only symptoms that have at least one medicine in stock at an approved pharmacy.
+router.get("/symptoms", async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT ms.symptom, COUNT(DISTINCT m.id) AS medicines
+         FROM medicine_symptoms ms
+         JOIN medicines m ON LOCATE(ms.generic_key, LOWER(m.generic_name)) > 0
+         JOIN stock s ON s.medicine_id = m.id AND s.quantity > 0
+         JOIN pharmacies p ON p.id = s.pharmacy_id AND p.is_verified = 1
+        GROUP BY ms.symptom
+        ORDER BY medicines DESC, ms.symptom ASC
+        LIMIT 24`
+    );
+    res.json(rows.map((r) => r.symptom));
   } catch (err) {
     console.log(err);
     res.status(500).json({ error: "Server error" });
@@ -141,8 +181,34 @@ router.get("/medicine/:id", async (req, res) => {
       }));
     }
 
+    // General information: uses, symptoms it helps with, side effects
+    let info = null;
+    if (text(med.generic_name)) {
+      const [infos] = await db.query(
+        `SELECT generic_key, uses, side_effects, serious_effects, precautions, prescription
+           FROM medicine_info
+          WHERE LOCATE(generic_key, LOWER(?)) > 0
+          ORDER BY CHAR_LENGTH(generic_key) DESC LIMIT 1`,
+        [med.generic_name]
+      );
+      if (infos[0]) {
+        const [syms] = await db.query(
+          "SELECT symptom FROM medicine_symptoms WHERE generic_key = ? ORDER BY symptom", [infos[0].generic_key]
+        );
+        info = {
+          uses: infos[0].uses,
+          symptoms: syms.map((x) => x.symptom),
+          side_effects: split(infos[0].side_effects),
+          serious_effects: split(infos[0].serious_effects),
+          precautions: split(infos[0].precautions),
+          prescription: Number(infos[0].prescription) === 1,
+        };
+      }
+    }
+
     res.json({
       medicine: med,
+      info,
       pharmacies: rows.map((r) => ({
         ...r,
         price: Number(r.price),

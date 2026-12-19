@@ -1,4 +1,4 @@
-// Creates the tables and columns for reservations, urgent requests and delivery orders when the server starts.
+// Creates the tables and columns for reservations, urgent requests, delivery orders and notifications when the server starts.
 // It skips any that already exist, so no manual SQL is needed.
 const db = require("../db");
 
@@ -12,6 +12,7 @@ const RESERVATIONS = `CREATE TABLE IF NOT EXISTS reservations (
   unit_price DECIMAL(10,2) NOT NULL,
   hold_minutes INT NOT NULL,
   expires_at DATETIME NOT NULL,
+  reminded TINYINT(1) NOT NULL DEFAULT 0,
   status ENUM('active','collected','cancelled','expired') NOT NULL DEFAULT 'active',
   cancelled_by ENUM('customer','pharmacy','system') NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -98,6 +99,19 @@ const PHARMACY_COLUMNS = [
   ["delivery_fee", "DECIMAL(10,2) NOT NULL DEFAULT 0"],
 ];
 
+const NOTIFICATIONS = `CREATE TABLE IF NOT EXISTS notifications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  kind ENUM('reservation','urgent','order') NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  body VARCHAR(255) NOT NULL,
+  link VARCHAR(100) NOT NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_ntf_user (user_id, is_read, id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+)`;
+
 async function ensureSchema() {
   const [cols] = await db.query(
     `SELECT COLUMN_NAME FROM information_schema.COLUMNS
@@ -117,6 +131,7 @@ async function ensureSchema() {
     ["urgent_replies", URGENT_REPLIES],
     ["orders", ORDERS],
     ["order_events", ORDER_EVENTS],
+    ["notifications", NOTIFICATIONS],
   ];
   for (const [name, sql] of tables) {
     try {
@@ -126,6 +141,19 @@ async function ensureSchema() {
       throw err;
     }
   }
+  await ensureReminderColumn();
 }
 
-module.exports = { ensureSchema };
+// Older databases: add the "reminder sent" flag to reservations
+async function ensureReminderColumn() {
+  const [rows] = await db.query(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reservations' AND COLUMN_NAME = 'reminded'`
+  );
+  if (!rows.length) {
+    await db.query("ALTER TABLE reservations ADD COLUMN reminded TINYINT(1) NOT NULL DEFAULT 0");
+    console.log("Added reservations.reminded");
+  }
+}
+
+module.exports = { ensureSchema, ensureReminderColumn };

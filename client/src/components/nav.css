@@ -1,0 +1,57 @@
+/* Navigation bar layout. Written with ".site-bar" in front of every rule so it wins over the older styles in site.css.
+   Wide screens: logo, links next to it, then the bell and the account on the right.
+   Narrow screens (1000px and below): logo, bell and a menu button, and the links open underneath. */
+.site-bar .site-bar-in { max-width: 1200px; margin: 0 auto; padding: 8px 24px; display: flex; align-items: center; gap: 16px; }
+
+/* The logo is a link, so it must not take the browser's link colours (that made it purple) */
+.site-bar .site-logo { order: 1; display: flex; flex-shrink: 0; color: #fff; text-decoration: none; }
+.site-bar .site-logo:visited, .site-bar .site-logo:hover { color: #fff; }
+.site-bar .logo-name { color: #fff; font-size: 22px; }
+
+.site-bar .site-menu { order: 2; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; margin: 0 0 0 8px; }
+.site-bar .site-menu ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.site-bar .site-menu li a { display: block; padding: 10px 12px; border-radius: 8px; color: #d6e4fb; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.site-bar .site-menu li a:hover { background: #123c7a; color: #fff; }
+.site-bar .site-menu li a.active { background: #1d4ed8; color: #fff; }
+.site-bar .site-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.site-bar .site-bell { order: 3; display: flex; }
+.site-bar .site-burger { order: 4; display: none; margin-left: 0; }
+
+/* Account button and its panel */
+.site-bar .site-acct { position: relative; }
+.site-bar .site-acct-btn { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px 4px 4px; background: transparent; border: 1px solid #7aa2e6; border-radius: 999px; color: #fff; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 0.2s; }
+.site-bar .site-acct-btn:hover { background: #123c7a; }
+.site-bar .site-avatar { width: 34px; height: 34px; border-radius: 50%; background: #1d4ed8; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.site-bar .site-acct-name { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-bar .site-acct-panel { display: none; position: absolute; right: 0; top: 52px; z-index: 30; min-width: 230px; flex-direction: column; gap: 12px; padding: 14px; background: #fff; color: #0b2a55; border: 1px solid #d5dde8; border-radius: 14px; box-shadow: 0 16px 40px rgba(11, 42, 85, 0.3); }
+.site-bar .site-acct.open .site-acct-panel { display: flex; }
+.site-bar .site-acct-panel p { margin: 0; }
+.site-bar .site-acct-panel b { display: block; font-size: 15px; }
+.site-bar .site-acct-panel small { display: block; margin-top: 2px; color: #475569; font-size: 12.5px; overflow-wrap: anywhere; }
+.site-bar .site-acct-panel .site-btn.line { background: #fff; color: #1d4ed8; border-color: #1d4ed8; }
+.site-bar .site-acct-panel .site-btn.line:hover { background: #e6efff; }
+
+/* Medium screens: keep only the initials so the links have room */
+@media (max-width: 1150px) {
+  .site-bar .site-acct-name, .site-bar .site-acct-chev { display: none; }
+  .site-bar .site-acct-btn { padding: 4px; }
+}
+
+/* Narrow screens: menu button */
+@media (max-width: 1000px) {
+  .site-bar .site-bar-in { flex-wrap: wrap; gap: 12px; }
+  .site-bar .site-burger { display: flex; }
+  .site-bar .site-bell { order: 2; margin-left: auto; }
+  .site-bar .site-bar-in:not(.has-bell) .site-burger { margin-left: auto; }
+  .site-bar .site-menu { order: 5; display: none; flex: 1 1 100%; width: 100%; flex-direction: column; align-items: stretch; gap: 12px; margin: 0; padding: 8px 0 14px; }
+  .site-bar .site-menu.open { display: flex; }
+  .site-bar .site-menu ul { flex-direction: column; }
+  .site-bar .site-actions { margin-left: 0; flex-direction: column; align-items: stretch; }
+
+  /* In the opened menu the account is shown as plain lines, not a popup */
+  .site-bar .site-acct-btn { display: none; }
+  .site-bar .site-acct-panel { display: flex; position: static; min-width: 0; padding: 12px 0 0; background: transparent; color: #fff; border: 0; border-top: 1px solid #1e4a8f; border-radius: 0; box-shadow: none; }
+  .site-bar .site-acct-panel small { color: #9fb8e6; }
+  .site-bar .site-acct-panel .site-btn.line { background: transparent; color: #fff; border-color: #7aa2e6; }
+  .site-bar .site-acct-panel .site-btn.line:hover { background: #123c7a; }
+}

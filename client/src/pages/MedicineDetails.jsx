@@ -60,6 +60,7 @@ export default function MedicineDetails() {
   }, []);
 
   const med = res.data?.medicine;
+  const info = res.data?.info;
   const pharmacies = res.data?.pharmacies || [];
   const alternatives = res.data?.alternatives || [];
   const noStock = !loading && !!med && !pharmacies.some((p) => p.quantity > 0);
@@ -109,6 +110,46 @@ export default function MedicineDetails() {
             <h1>{med.name} <span>{med.strength}</span></h1>
             <p className="dash-sub">{med.generic_name ? `${med.generic_name} · ` : ""}{med.form}</p>
           </div>
+
+          <section className="dash-card info-card" aria-labelledby="info-title">
+            <h2 id="info-title">About this medicine</h2>
+            {!info && (
+              <p className="dash-sub">
+                We do not have side effect information for this medicine yet. Ask the pharmacist or read the leaflet in the pack before you use it.
+              </p>
+            )}
+            {info && (
+              <>
+                {info.prescription && (
+                  <p className="info-rx" role="note"><b>Usually needs a doctor’s prescription.</b> Ask the pharmacy before you buy.</p>
+                )}
+                <div className="info-block">
+                  <h3>Used for</h3>
+                  <p>{info.uses}</p>
+                  {info.symptoms.length > 0 && (
+                    <p className="info-tags" aria-label="Symptoms it helps with">
+                      {info.symptoms.map((x) => <Link key={x} to={`/search?q=${encodeURIComponent(x)}`}>{x}</Link>)}
+                    </p>
+                  )}
+                </div>
+                <div className="info-block">
+                  <h3>Possible side effects</h3>
+                  <ul>{info.side_effects.map((x) => <li key={x}>{x}</li>)}</ul>
+                </div>
+                <div className="info-block warn">
+                  <h3>Get medical help straight away if you notice</h3>
+                  <ul>{info.serious_effects.map((x) => <li key={x}>{x}</li>)}</ul>
+                </div>
+                <div className="info-block">
+                  <h3>Before you use it</h3>
+                  <ul>{info.precautions.map((x) => <li key={x}>{x}</li>)}</ul>
+                </div>
+                <p className="srch-note">
+                  This is general information. It does not replace advice from a doctor or pharmacist. Side effects are different for each person, and not everyone gets them.
+                </p>
+              </>
+            )}
+          </section>
 
           <NearYou loc={loc} onLoc={setLoc} radius={radius} onRadius={(v) => update({ radius: v })} />
 

@@ -248,3 +248,7 @@
   .lg-words span:first-child { opacity: 1; }
   .lg-check { stroke-dashoffset: 0; }
 }
+
+/* The navigation bar sits above the two panels, which share the rest of the height */
+.auth-page { min-height: 100vh; display: flex; flex-direction: column; }
+.auth-page > .auth { flex: 1; min-height: 0; }

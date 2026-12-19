@@ -21,6 +21,7 @@ export default function SearchMedicine() {
 
   const [text, setText] = useState(q); // what is typed in the box
   const [cities, setCities] = useState([]);
+  const [symptoms, setSymptoms] = useState([]); // common symptoms shown as quick buttons
   const [res, setRes] = useState({ key: "", items: [], error: "" });
 
   const key = `${q}|${city}|${inStock}|${sort}|${loc?.lat}|${loc?.lng}|${radius}`;
@@ -69,6 +70,16 @@ export default function SearchMedicine() {
     api.get("/search/cities").then(({ data }) => setCities(data)).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    api.get("/search/symptoms").then(({ data }) => setSymptoms(data)).catch(() => {});
+  }, []);
+
+  // Clicking a symptom button puts it in the search box
+  const pickSymptom = (name) => {
+    setText(name);
+    update({ q: name });
+  };
+
   const detailLink = (id) => {
     const next = new URLSearchParams();
     if (city) next.set("city", city);
@@ -83,12 +94,12 @@ export default function SearchMedicine() {
 
       <div className="dash-card srch-bar">
         <label className="srch-main">
-          <span className="srch-sr">Medicine name</span>
+          <span className="srch-sr">Medicine name or symptom</span>
           <input
             type="search"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Search by brand or generic name, e.g. Panadol or paracetamol"
+            placeholder="Medicine name or symptom, e.g. Panadol, fever or heartburn"
             autoFocus
           />
         </label>
@@ -114,6 +125,25 @@ export default function SearchMedicine() {
         </label>
       </div>
 
+      {symptoms.length > 0 && (
+        <div className="sym-box">
+          <p className="sym-title" id="sym-title">Not sure which medicine? Pick a symptom</p>
+          <div className="sym-chips" role="group" aria-labelledby="sym-title">
+            {symptoms.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className={`sym-chip${q.toLowerCase() === name.toLowerCase() ? " on" : ""}`}
+                aria-pressed={q.toLowerCase() === name.toLowerCase()}
+                onClick={() => pickSymptom(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <NearYou loc={loc} onLoc={setLoc} radius={radius} onRadius={(v) => update({ radius: v })} />
 
       <p className="dash-sub" aria-live="polite">
@@ -121,6 +151,11 @@ export default function SearchMedicine() {
           ? `${res.items.length} result${res.items.length === 1 ? "" : "s"} for “${q}”`
           : "Medicines available at pharmacies"}
       </p>
+      {q && !loading && !res.error && res.items.some((m) => m.matched_symptom) && (
+        <p className="srch-note sym-note">
+          Medicines that help with “{q}” are shown below. This is general information, not a diagnosis. Ask a doctor or pharmacist if you are not sure.
+        </p>
+      )}
 
       {res.error && <div className="srch-error" role="alert">{res.error}</div>}
 
@@ -130,7 +165,7 @@ export default function SearchMedicine() {
           <p className="dash-sub">
             {loc && radius
               ? `Nothing found within ${radius} km. Try a larger distance, or clear it.`
-              : "Try the generic name (for example “paracetamol”), check the spelling, or remove the filters."}
+              : "Try the generic name (for example “paracetamol”), a simpler symptom (for example “fever” or “cough”), or remove the filters."}
           </p>
         </div>
       )}
@@ -141,6 +176,9 @@ export default function SearchMedicine() {
             <div className="srch-info">
               <h2>{m.name} <span>{m.strength}</span> <em>{m.form}</em></h2>
               {m.generic_name && <p>{m.generic_name}</p>}
+              {m.matched_symptom && <p><span className="dash-badge ok">Helps with: {m.matched_symptom}</span></p>}
+              {m.uses && <p className="sym-line"><b>Used for:</b> {m.uses}</p>}
+              {m.side_effects?.length > 0 && <p className="sym-line"><b>Side effects:</b> {m.side_effects.join(", ")}{" "}<span className="srch-altlink">and more</span></p>}
               <p className="srch-meta">
                 {m.nearest_km !== null && <><span className="geo-dist">Nearest pharmacy: {distanceLabel(m.nearest_km)}</span>{" · "}</>}
                 {m.in_stock_count > 0

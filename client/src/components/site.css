@@ -133,3 +133,35 @@
   .hero-search input { min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .site-btn { transition: none; } .site-btn:hover { transform: none; } }
+
+/* Shared navigation bar (public pages, login, and every dashboard page) */
+.site-bar { font-family: Inter, system-ui, sans-serif; }
+.site-bar :focus-visible { outline: 3px solid #7dd3fc; outline-offset: 2px; }
+.site-logo { order: 1; }
+.site-menu { order: 2; }
+.site-bell { order: 3; display: flex; }
+.site-burger { order: 0; }
+.site-user { color: #d6e4fb; font-size: 14px; font-weight: 600; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+.site-user small { display: block; font-size: 11.5px; font-weight: 500; color: #9fb8e6; line-height: 1.2; }
+.site-actions { align-items: center; }
+.site-bar button.site-btn { font-family: Inter, system-ui, sans-serif; background-clip: padding-box; }
+.site-bar button.site-btn.line { background: transparent; }
+.site-bar button.site-btn.line:hover { background: #123c7a; }
+
+@media (max-width: 860px) {
+  .site-bar-in.has-bell .site-bell { margin-left: auto; order: 2; }
+  .site-bar-in.has-bell .site-burger { margin-left: 0; order: 3; }
+  .site-bar-in .site-menu { order: 4; }
+  .site-user { max-width: none; }
+}
+
+/* A bar with many links (the customer's) switches to the menu button a little earlier */
+@media (max-width: 1000px) {
+  .site-bar-in.wide { flex-wrap: wrap; }
+  .site-bar-in.wide .site-burger { display: flex; margin-left: 0; order: 3; }
+  .site-bar-in.wide .site-bell { margin-left: auto; order: 2; }
+  .site-bar-in.wide .site-menu { display: none; order: 4; width: 100%; margin: 0; flex-direction: column; align-items: stretch; gap: 14px; padding: 8px 0 14px; }
+  .site-bar-in.wide .site-menu.open { display: flex; }
+  .site-bar-in.wide .site-menu ul { flex-direction: column; }
+  .site-bar-in.wide .site-actions { flex-direction: column; }
+}

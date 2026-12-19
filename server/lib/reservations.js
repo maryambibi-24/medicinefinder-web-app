@@ -1,5 +1,6 @@
 // Shared by the reservation routes and the server's timer.
 const db = require("../db");
+const { reservationEvent } = require("./notify");
 
 // Ends a reservation and puts the held units back into stock, in one transaction.
 // It only changes a reservation that is still in one of the "from" states,
@@ -27,6 +28,7 @@ async function releaseReservation({ id, status, by, from, userId, pharmacyId, on
       [id]
     );
     await conn.commit();
+    await reservationEvent(id, status, by);
     return true;
   } catch (err) {
     if (conn) await conn.rollback();
@@ -36,8 +38,23 @@ async function releaseReservation({ id, status, by, from, userId, pharmacyId, on
   }
 }
 
-// Expires the holds whose time ran out and returns their stock
+// Expires the holds whose time ran out and returns their stock.
+// Customers whose hold ends within 5 minutes get one reminder.
 async function expireReservations() {
+  try {
+    const [soon] = await db.query(
+      `SELECT id FROM reservations
+        WHERE status = 'active' AND reminded = 0 AND expires_at > NOW() AND expires_at <= NOW() + INTERVAL 5 MINUTE LIMIT 200`
+    );
+    for (const r of soon) {
+      // The flag is set first, so a reminder can never be sent twice
+      const [flag] = await db.query("UPDATE reservations SET reminded = 1 WHERE id = ? AND reminded = 0", [r.id]);
+      if (flag.affectedRows) await reservationEvent(r.id, "reminder");
+    }
+  } catch (err) {
+    // A reminder problem must never stop expired holds from being released
+    console.log("Reminder check failed:", err.code || err.message);
+  }
   const [due] = await db.query("SELECT id FROM reservations WHERE status = 'active' AND expires_at <= NOW() LIMIT 200");
   for (const r of due) {
     await releaseReservation({ id: r.id, status: "expired", by: "system", from: ["active"], onlyDue: true });

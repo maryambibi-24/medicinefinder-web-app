@@ -5,6 +5,7 @@ const router = require("express").Router();
 const db = require("../db");
 const { auth, verifiedPharmacy } = require("../middleware/auth");
 const { cancelOrder, advanceOrder, expireOrders } = require("../lib/orders");
+const { orderEvent } = require("../lib/notify");
 
 const ACCEPT_MINUTES = 30;          // the pharmacy must accept within this time
 const ETAS = [15, 30, 45, 60, 90];  // arrival estimates the pharmacy can pick
@@ -85,6 +86,7 @@ router.post("/", auth(["user"]), async (req, res) => {
     await conn.query("INSERT INTO order_events (order_id, status) VALUES (?, 'placed')", [inserted.insertId]);
 
     await conn.commit();
+    await orderEvent(inserted.insertId, "placed");
     res.status(201).json({ id: inserted.insertId, total: quantity * Number(item.price) + Number(item.delivery_fee) });
   } catch (err) {
     if (conn) await conn.rollback();

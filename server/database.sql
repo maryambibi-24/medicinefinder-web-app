@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS reservations (
   unit_price DECIMAL(10,2) NOT NULL,
   hold_minutes INT NOT NULL,
   expires_at DATETIME NOT NULL,
+  reminded TINYINT(1) NOT NULL DEFAULT 0,
   status ENUM('active','collected','cancelled','expired') NOT NULL DEFAULT 'active',
   cancelled_by ENUM('customer','pharmacy','system') NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -188,6 +189,46 @@ CREATE TABLE IF NOT EXISTS order_events (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_ev_order (order_id),
   FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+);
+
+-- Reminder flag for reservations created before notifications existed
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reservations' AND COLUMN_NAME = 'reminded');
+SET @q := IF(@c = 0, 'ALTER TABLE reservations ADD COLUMN reminded TINYINT(1) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE s FROM @q; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- Notifications shown in the bell (reservations, urgent requests, orders)
+CREATE TABLE IF NOT EXISTS notifications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  kind ENUM('reservation','urgent','order') NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  body VARCHAR(255) NOT NULL,
+  link VARCHAR(100) NOT NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_ntf_user (user_id, is_read, id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Medicine information (uses, symptoms, side effects). Filled automatically when the server starts.
+CREATE TABLE IF NOT EXISTS medicine_info (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  generic_key VARCHAR(150) NOT NULL,
+  uses VARCHAR(255) NOT NULL,
+  side_effects TEXT NOT NULL,
+  serious_effects TEXT NOT NULL,
+  precautions TEXT NOT NULL,
+  prescription TINYINT(1) NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_info_key (generic_key)
+);
+
+CREATE TABLE IF NOT EXISTS medicine_symptoms (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  generic_key VARCHAR(150) NOT NULL,
+  symptom VARCHAR(80) NOT NULL,
+  UNIQUE KEY uq_key_symptom (generic_key, symptom),
+  INDEX idx_symptom (symptom)
 );
 
 -- A few common medicines so the suggestions list is not empty (sample data)

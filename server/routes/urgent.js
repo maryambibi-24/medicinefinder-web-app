@@ -6,6 +6,7 @@ const db = require("../db");
 const { auth, verifiedPharmacy } = require("../middleware/auth");
 const { readLocation, distanceSql, haversineKm, toNum } = require("../geo");
 const { expireUrgentRequests } = require("../lib/urgent");
+const { urgentSent, urgentAnswered } = require("../lib/notify");
 
 const RADII = [1, 2, 5, 10, 25]; // km the customer can choose
 const OPEN_HOURS = 2;            // how long a request stays open
@@ -52,6 +53,7 @@ router.post("/", auth(["user"]), async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, NOW() + INTERVAL ${OPEN_HOURS} HOUR)`,
       [req.user.id, name, quantity, radius, lat, lng, near.c]
     );
+    await urgentSent({ lat, lng, radius, medicine: name, quantity });
     res.status(201).json({ id: result.insertId, notified_count: near.c });
   } catch (err) {
     console.log(err);
@@ -197,11 +199,14 @@ router.post("/:id/reply", auth(["pharmacy"]), verifiedPharmacy, async (req, res)
     );
     if (!found.length) return res.status(404).json({ error: "This request has closed or is outside your area." });
 
+    const [before] = await db.query("SELECT answer FROM urgent_replies WHERE request_id = ? AND pharmacy_id = ?", [found[0].id, req.pharmacyId]);
     await db.query(
       `INSERT INTO urgent_replies (request_id, pharmacy_id, answer) VALUES (?, ?, ?)
        ON DUPLICATE KEY UPDATE answer = VALUES(answer)`,
       [found[0].id, req.pharmacyId, answer]
     );
+    // Tell the customer only when the answer becomes "available", not each time the pharmacy taps it
+    if (answer === "available" && before[0]?.answer !== "available") await urgentAnswered(found[0].id, req.pharmacyId);
     res.json({ answer });
   } catch (err) {
     console.log(err);

@@ -5,6 +5,7 @@ const router = require("express").Router();
 const db = require("../db");
 const { auth, verifiedPharmacy } = require("../middleware/auth");
 const { releaseReservation, expireReservations } = require("../lib/reservations");
+const { reservationEvent } = require("../lib/notify");
 
 const HOLDS = [15, 30, 60, 120]; // minutes a customer can choose
 const MAX_QTY = 20;              // most units in one reservation
@@ -72,6 +73,7 @@ router.post("/", auth(["user"]), async (req, res) => {
     );
 
     await conn.commit();
+    await reservationEvent(inserted.insertId, "placed");
     res.status(201).json({ id: inserted.insertId, seconds_left: Number(t.seconds_left) });
   } catch (err) {
     if (conn) await conn.rollback();

@@ -21,12 +21,12 @@ export default function Dashboard() {
 
       <form className="dash-card srch-hero" onSubmit={onSearch}>
         <label>
-          <span className="srch-sr">Medicine name</span>
+          <span className="srch-sr">Medicine name or symptom</span>
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search a medicine, e.g. Panadol or paracetamol"
+            placeholder="Search a medicine or a symptom, e.g. Panadol or fever"
           />
         </label>
         <button className="dash-btn" type="submit">Search</button>

@@ -1,5 +1,4 @@
-import { Link } from "react-router-dom";
-import Logo from "./Logo";
+import SiteNav from "./SiteNav";
 import "./auth.css";
 
 // Decorative animated background for the left panel (login page only)
@@ -37,10 +36,11 @@ function Scene() {
 // Shared two-panel layout for the Login and Register pages
 export default function AuthLayout({ title, text, aside, steps, activeStep, footer, fancy, words, children }) {
   return (
+    <div className="auth-page">
+    <SiteNav />
     <div className={`auth${fancy ? " auth-fancy" : ""}`}>
       <aside className="auth-aside">
         {fancy && <Scene />}
-        <Link to="/" aria-label="MedFinder home" style={{ color: "inherit", textDecoration: "none", alignSelf: "flex-start" }}><Logo /></Link>
         <div className="auth-welcome">
           <h1>{title}</h1>
           <p>{text}</p>
@@ -64,6 +64,7 @@ export default function AuthLayout({ title, text, aside, steps, activeStep, foot
         <p className="auth-foot">{footer}</p>
       </aside>
       <main className="auth-main">{children}</main>
+    </div>
     </div>
   );
 }

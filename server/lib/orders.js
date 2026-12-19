@@ -1,5 +1,6 @@
 // Shared by the order routes and the server's timer.
 const db = require("../db");
+const { orderEvent } = require("./notify");
 
 // Cancels an order and puts its units back into stock, in one transaction.
 // It only changes an order that is still in one of the "from" states, so stock is never returned twice.
@@ -27,6 +28,7 @@ async function cancelOrder({ id, by, reason, from, userId, pharmacyId, onlyDue }
     );
     await conn.query("INSERT INTO order_events (order_id, status, note) VALUES (?, 'cancelled', ?)", [id, reason || null]);
     await conn.commit();
+    await orderEvent(id, "cancelled", { by, reason });
     return true;
   } catch (err) {
     if (conn) await conn.rollback();
@@ -54,6 +56,7 @@ async function advanceOrder({ id, pharmacyId, from, to, extraSet = "", extraPara
     }
     await conn.query("INSERT INTO order_events (order_id, status) VALUES (?, ?)", [id, to]);
     await conn.commit();
+    await orderEvent(id, to);
     return true;
   } catch (err) {
     if (conn) await conn.rollback();

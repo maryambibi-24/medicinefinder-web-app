@@ -9,6 +9,8 @@ const { ensureSchema } = require("./lib/schema");
 const { expireReservations } = require("./lib/reservations");
 const { expireUrgentRequests } = require("./lib/urgent");
 const { expireOrders } = require("./lib/orders");
+const { cleanOldNotifications } = require("./lib/notify");
+const { ensureMedicineInfo } = require("./lib/medicineInfo");
 
 // A stray error inside one request must never stop the whole server
 process.on("unhandledRejection", (err) => console.log("Unhandled error:", err));
@@ -25,6 +27,7 @@ app.use("/api/search", require("./routes/search"));
 app.use("/api/reservations", require("./routes/reservations"));
 app.use("/api/urgent", require("./routes/urgent"));
 app.use("/api/orders", require("./routes/orders"));
+app.use("/api/notifications", require("./routes/notifications"));
 
 app.get("/", (req, res) => res.send("MedFinder server is running"));
 
@@ -81,6 +84,7 @@ async function checkSetup() {
     console.log("Database connected");
     await ensureLocationColumns();
     await ensureSchema();
+    await ensureMedicineInfo();
   } catch (err) {
     console.log("Database NOT connected:", err.code || err.message);
     console.log(dbHint(err) || err.message);
@@ -89,7 +93,7 @@ async function checkSetup() {
 
 // Every 30 seconds: holds that ran out and orders nobody accepted are cancelled (stock returns), and old urgent requests are closed
 setInterval(() => {
-  Promise.all([expireReservations(), expireUrgentRequests(), expireOrders()]).catch((err) => console.log("Expiry check failed:", err.code || err.message));
+  Promise.all([expireReservations(), expireUrgentRequests(), expireOrders(), cleanOldNotifications()]).catch((err) => console.log("Expiry check failed:", err.code || err.message));
 }, 30000);
 
 const PORT = 5000;
